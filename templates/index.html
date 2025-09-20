@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ML 모델 데이터 드리프트 모니터</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background-color: #f4f7f6; color: #333; }
+        .container { max-width: 1200px; margin: auto; background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        h1, h2 { color: #2c3e50; }
+        .status-card {
+            display: flex;
+            justify-content: space-around;
+            gap: 20px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        .status-box {
+            background-color: #ecf0f1;
+            padding: 20px;
+            border-radius: 8px;
+            flex: 1;
+            min-width: 200px;
+            text-align: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .status-box h3 { margin-top: 0; color: #34495e; }
+        .status-indicator {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            margin: 0 auto 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: white;
+            font-size: 1.2em;
+        }
+        .status-indicator.green { background-color: #2ecc71; }
+        .status-indicator.yellow { background-color: #f39c12; }
+        .status-indicator.red { background-color: #e74c3c; }
+
+        .model-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        .model-table th, .model-table td { padding: 12px 15px; border: 1px solid #ddd; text-align: left; }
+        .model-table th { background-color: #f2f2f2; color: #555; }
+        .model-table tr:nth-child(even) { background-color: #f9f9f9; }
+        .model-table tr:hover { background-color: #f1f1f1; }
+        .status-cell.No-Significant-Drift { color: #2ecc71; font-weight: bold; }
+        .status-cell.Moderate { color: #f39c12; font-weight: bold; }
+        .status-cell.Severe { color: #e74c3c; font-weight: bold; }
+        a { text-decoration: none; color: #3498db; }
+        a:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>ML 모델 데이터 드리프트 모니터</h1>
+        <p>이 대시보드는 모니터링되는 모든 머신러닝 모델의 데이터 드리프트 개요를 제공합니다.</p>
+
+        <hr>
+
+        <h2>전체 상태</h2>
+        <div class="status-card">
+            <div class="status-box">
+                <h3>대시보드 상태</h3>
+                <div class="status-indicator {{ dashboard_status | lower }}">
+                    {{ dashboard_status }}
+                </div>
+            </div>
+            <div class="status-box">
+                <h3>모니터링 모델 수</h3>
+                <p style="font-size: 2em; font-weight: bold; color: #34495e;">{{ num_models }}</p>
+            </div>
+            <div class="status-box">
+                <h3>경고 발생 모델 수</h3>
+                <p style="font-size: 2em; font-weight: bold; color: #e74c3c;">{{ models_with_alerts }}</p>
+            </div>
+        </div>
+
+        <hr>
+
+        <h2>모델별 드리프트 개요</h2>
+        <table class="model-table">
+            <thead>
+                <tr>
+                    <th>모델 이름</th>
+                    <th>전체 드리프트 상태</th>
+                    <th>평균 드리프트 점수</th>
+                    <th>작업</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for model in models %}
+                <tr>
+                    <td>{{ model.name }}</td>
+                    <td class="status-cell {{ model.overall_status | replace(' ', '-') }}">{{ model.overall_status }}</td>
+                    <td>{{ model.overall_drift_score }}</td>
+                    <td><a href="{{ url_for('model_detail', model_id=model.id) }}">상세 보기</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</body>
+</html>

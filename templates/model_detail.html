@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ model_name }} - 드리프트 상세</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background-color: #f4f7f6; color: #333; }
+        .container { max-width: 1200px; margin: auto; background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        h1, h2 { color: #2c3e50; }
+        .back-link { margin-bottom: 20px; display: block; }
+        .model-summary {
+            background-color: #ecf0f1;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .model-summary p { margin: 5px 0; }
+        .status-label {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-weight: bold;
+            color: white;
+            text-transform: uppercase;
+        }
+        .status-label.no-significant-drift { background-color: #2ecc71; }
+        .status-label.moderate { background-color: #f39c12; }
+        .status-label.severe { background-color: #e74c3c; }
+
+        .feature-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        .feature-table th, .feature-table td { padding: 12px 15px; border: 1px solid #ddd; text-align: left; }
+        .feature-table th { background-color: #f2f2f2; color: #555; }
+        .feature-table tr:nth-child(even) { background-color: #f9f9f9; }
+        .feature-table tr:hover { background-color: #f1f1f1; }
+        .feature-status-cell.No-Drift { color: #2ecc71; font-weight: bold; }
+        .feature-status-cell.Drift-Detected { color: #e74c3c; font-weight: bold; }
+        .plot-container {
+            margin-top: 20px;
+            text-align: center;
+            border: 1px solid #eee;
+            padding: 10px;
+            background-color: #fefefe;
+            border-radius: 5px;
+        }
+        .plot-container img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+        .selected-feature-plot-title { margin-top: 30px; margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="{{ url_for('index') }}" class="back-link">&larr; 대시보드 개요로 돌아가기</a>
+        <h1>{{ model_name }}</h1>
+        <p>{{ description }}</p>
+
+        <hr>
+
+        <div class="model-summary">
+            <h2>모델 요약</h2>
+            <p>전체 드리프트 상태: <span class="status-label {{ overall_status | replace(' ', '-') | lower }}">{{ overall_status }}</span></p>
+            <p>평균 드리프트 점수: <strong>{{ overall_drift_score }}</strong></p>
+        </div>
+
+        <hr>
+
+        <h2>특성별 드리프트 상세</h2>
+        <table class="feature-table">
+            <thead>
+                <tr>
+                    <th>특성 이름</th>
+                    <th>유형</th>
+                    <th>드리프트 점수</th>
+                    <th>상태</th>
+                    <th>작업</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for feature in features %}
+                <tr>
+                    <td>{{ feature.name }}</td>
+                    <td>{{ feature.type }}</td>
+                    <td>{{ feature.drift_score }}</td>
+                    <td class="feature-status-cell {{ feature.status | replace(' ', '-') }}">{{ feature.status }}</td>
+                    <td>
+                        <a href="#feature-plot-{{ feature.name | lower | replace(' ', '-') }}" onclick="showPlot('{{ model_id }}', '{{ feature.name }}')">분포 보기</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <div class="plot-container">
+            <h3 id="current-plot-title" class="selected-feature-plot-title">분포 플롯을 보려면 특성을 선택하세요.</h3>
+            <img id="featurePlot" src="" alt="특성 분포 플롯" style="display:none;">
+            <p id="plot-message" style="display:block;">특성 옆의 '분포 보기'를 클릭하여 분포 플롯을 확인하세요.</p>
+        </div>
+    </div>
+
+    <script>
+        function showPlot(modelId, featureName) {
+            const plotImage = document.getElementById('featurePlot');
+            const plotMessage = document.getElementById('plot-message');
+            const plotTitle = document.getElementById('current-plot-title');
+
+            plotImage.style.display = 'none';
+            plotMessage.style.display = 'block';
+            plotTitle.textContent = `${featureName} 플롯 로딩 중...`;
+            plotMessage.textContent = '플롯 로딩 중...';
+
+            // 플롯 엔드포인트 URL 구성
+            const plotUrl = `/plot/${modelId}/${featureName}`;
+
+            // 이미지 가져오기
+            fetch(plotUrl)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP 오류! 상태: ${response.status}`);
+                    }
+                    return response.blob();
+                })
+                .then(blob => {
+                    const objectURL = URL.createObjectURL(blob);
+                    plotImage.src = objectURL;
+                    plotImage.onload = () => {
+                        URL.revokeObjectURL(objectURL); // 메모리 정리
+                        plotImage.style.display = 'block';
+                        plotMessage.style.display = 'none';
+                        plotTitle.textContent = `${featureName} 분포 플롯`;
+                    };
+                })
+                .catch(error => {
+                    console.error('플롯 가져오기 오류:', error);
+                    plotTitle.textContent = `${featureName} 플롯 로딩 오류`;
+                    plotMessage.textContent = `플롯 로드 실패: ${error.message}.`;
+                    plotImage.style.display = 'none';
+                });
+        }
+    </script>
+</body>
+</html>
